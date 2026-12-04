@@ -1,0 +1,395 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>grill-me · 让 AI 拷打你</title>
+<style>
+  :root {
+    --bg: #0d0f12;
+    --panel: #15181d;
+    --line: #262b33;
+    --text: #e8eaed;
+    --dim: #8b929e;
+    --hot: #ff5c5c;
+    --warm: #ffb340;
+    --cool: #4dd4ac;
+    --accent: #6b8cff;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    background: var(--bg);
+    color: var(--text);
+    font-family: -apple-system, "PingFang SC", "Noto Sans SC", system-ui, sans-serif;
+    font-size: 15px;
+    line-height: 1.65;
+  }
+  button { font-family: inherit; cursor: pointer; }
+  .wrap { max-width: 1280px; margin: 0 auto; padding: 28px 24px 80px; }
+
+  /* ---------- 开场 ---------- */
+  .hero h1 { font-size: 34px; margin: 0 0 6px; letter-spacing: -0.5px; }
+  .hero h1 em { color: var(--hot); font-style: normal; }
+  .hero p { color: var(--dim); margin: 0 0 28px; }
+  .grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 18px; }
+  .field label { display: block; font-size: 12px; color: var(--dim); margin-bottom: 7px; letter-spacing: .5px; }
+  textarea {
+    width: 100%; min-height: 190px; padding: 14px;
+    background: var(--panel); color: var(--text);
+    border: 1px solid var(--line); border-radius: 10px;
+    font-family: inherit; font-size: 13.5px; line-height: 1.7; resize: vertical;
+  }
+  textarea:focus { outline: none; border-color: var(--accent); }
+  .row { display: flex; gap: 12px; align-items: center; margin-top: 18px; flex-wrap: wrap; }
+  .btn {
+    background: var(--hot); color: #fff; border: 0; border-radius: 9px;
+    padding: 12px 26px; font-size: 15px; font-weight: 600;
+  }
+  .btn:disabled { opacity: .45; cursor: default; }
+  .btn.ghost { background: transparent; border: 1px solid var(--line); color: var(--dim); font-weight: 500; padding: 11px 18px; }
+  .btn.ghost:hover { color: var(--text); border-color: var(--dim); }
+  .hint { color: var(--dim); font-size: 12.5px; }
+
+  /* ---------- 面试台 ---------- */
+  .stage { display: none; grid-template-columns: 210px 1fr 220px; gap: 20px; align-items: start; }
+  .stage.on { display: grid; }
+  .card { background: var(--panel); border: 1px solid var(--line); border-radius: 12px; padding: 16px; }
+  .card h3 { margin: 0 0 12px; font-size: 12px; color: var(--dim); letter-spacing: 1px; font-weight: 600; }
+  .topic { font-size: 13px; padding: 7px 0 7px 12px; color: var(--dim); border-left: 2px solid var(--line); margin-bottom: 3px; }
+  .topic.done { color: var(--cool); border-left-color: var(--cool); }
+  .topic.now { color: var(--text); border-left-color: var(--hot); font-weight: 600; }
+
+  .thread { min-height: 420px; max-height: 62vh; overflow-y: auto; padding-right: 6px; }
+  .msg { margin-bottom: 18px; display: flex; gap: 11px; }
+  .msg .who { flex: 0 0 34px; height: 34px; border-radius: 8px; display: grid; place-items: center; font-size: 12px; font-weight: 700; }
+  .msg.ai .who { background: rgba(255,92,92,.15); color: var(--hot); }
+  .msg.me .who { background: rgba(107,140,255,.15); color: var(--accent); }
+  .msg .body { flex: 1; }
+  .msg .body .txt { white-space: pre-wrap; }
+  .why { margin-top: 7px; font-size: 12px; color: var(--dim); border-left: 2px solid var(--line); padding-left: 9px; }
+  .why b { color: var(--warm); font-weight: 600; }
+  .sc { margin-top: 8px; display: flex; gap: 6px; flex-wrap: wrap; }
+  .chip { font-size: 11px; padding: 2px 8px; border-radius: 20px; border: 1px solid var(--line); color: var(--dim); }
+  .chip.s5, .chip.s4 { color: var(--cool); border-color: rgba(77,212,172,.4); }
+  .chip.s2, .chip.s1 { color: var(--hot); border-color: rgba(255,92,92,.4); }
+  .chip.un { color: var(--warm); border-color: rgba(255,179,64,.4); }
+
+  .bar { margin-bottom: 11px; }
+  .bar .lb { display: flex; justify-content: space-between; font-size: 12px; color: var(--dim); margin-bottom: 4px; }
+  .bar .track { height: 5px; background: #1f242c; border-radius: 3px; overflow: hidden; }
+  .bar .fill { height: 100%; background: var(--accent); border-radius: 3px; transition: width .4s; }
+  .bar.hi .fill { background: var(--cool); }
+  .bar.lo .fill { background: var(--hot); }
+
+  .composer { margin-top: 14px; display: flex; gap: 10px; }
+  .composer textarea { min-height: 74px; }
+  .composer .btn { align-self: flex-end; padding: 12px 20px; }
+
+  /* ---------- 报告 ---------- */
+  .report { display: none; }
+  .report.on { display: block; }
+  .report .head { font-size: 26px; margin: 0 0 18px; }
+  .md h1, .md h2, .md h3 { font-size: 16px; margin: 22px 0 8px; color: var(--warm); }
+  .md strong { color: #fff; }
+  .md blockquote { margin: 10px 0; padding: 8px 14px; border-left: 3px solid var(--hot); background: var(--panel); color: var(--dim); }
+  .md ul { padding-left: 22px; }
+  .md code { background: var(--panel); padding: 1px 5px; border-radius: 4px; font-size: 13px; }
+  .loading::after { content: ''; animation: dots 1.2s steps(4, end) infinite; }
+  @keyframes dots { 0% { content: ''; } 25% { content: '.'; } 50% { content: '..'; } 75% { content: '...'; } }
+  @media (max-width: 980px) {
+    .stage.on { grid-template-columns: 1fr; }
+    .grid2 { grid-template-columns: 1fr; }
+  }
+</style>
+</head>
+<body>
+<div class="wrap">
+
+  <!-- 开场 -->
+  <section class="hero" id="hero">
+    <h1>让 AI <em>拷打</em>你。</h1>
+    <p>把 JD 和简历贴进来，它不会夸你，它会追着你答不出来的地方问下去。</p>
+    <div class="grid2">
+      <div class="field">
+        <label>目标岗位 JD</label>
+        <textarea id="jd" placeholder="把招聘页上的 JD 整段粘进来"></textarea>
+      </div>
+      <div class="field">
+        <label>你的简历</label>
+        <textarea id="resume" placeholder="不用排版，一条一行写你做过什么就行"></textarea>
+      </div>
+    </div>
+    <div class="row">
+      <button class="btn" id="go">开始面（约 6 轮）</button>
+      <button class="btn ghost" id="demo">填个示例</button>
+      <span class="hint" id="status"></span>
+    </div>
+  </section>
+
+  <!-- 面试台 -->
+  <section class="stage" id="stage">
+    <aside>
+      <div class="card">
+        <h3>考察点</h3>
+        <div id="topics"></div>
+      </div>
+    </aside>
+
+    <main class="card">
+      <div class="thread" id="thread"></div>
+      <div class="composer">
+        <textarea id="answer" placeholder="像真面试那样回答。含糊、吹牛、绕圈子都会被立刻抓住。（Ctrl+Enter 提交）"></textarea>
+        <button class="btn" id="send">回答</button>
+      </div>
+    </main>
+
+    <aside>
+      <div class="card">
+        <h3>实时评分</h3>
+        <div id="bars"><span class="hint">答完第一题后出现</span></div>
+        <div style="margin-top:14px" id="unstable"></div>
+      </div>
+    </aside>
+  </section>
+
+  <!-- 报告 -->
+  <section class="report" id="report">
+    <h2 class="head">面试反馈</h2>
+    <div class="card md" id="reportBody"></div>
+  </section>
+</div>
+
+<script>
+const DIMS = [
+  ['structure', '结构完整'],
+  ['specificity', '具体细节'],
+  ['ownership', '个人归因'],
+  ['reflection', '反思深度'],
+  ['economy', '表达经济'],
+];
+const SAMPLE_JD = `AI 产品经理（面试方向）· 某大厂
+负责 AI 面试/评估类产品的设计与落地：
+1. 定义面试评估维度与评分标准，能把"面试官的主观判断"拆成可计算的结构
+2. 与算法团队协作推进 LLM 评测（rubric 设计、评委一致性、bad case 归因）
+3. 面向 C 端做增长：把工具型产品变成有口碑的求职者社区
+4. 要求：能自己写 prompt 跑通原型，不依赖研发排期`;
+const SAMPLE_RESUME = `独立研究者，2026 年 7 月本科毕业（非科班）。
+- 独立完成 LLM-as-Judge 评测方法研究，投稿 TMLR，arXiv 预印本已发布
+- Kaggle 竞赛：做过表格类比赛，目标冲奖牌
+- 开源项目 grill-me：AI 模拟面试，自己写 prompt + 前端，无研发支持
+- 写过一个 6GB 显卡能跑的本地训练脚本（Qwen3-4B QLoRA）`;
+
+const $ = (id) => document.getElementById(id);
+let sessionId = null;
+let plan = null;
+const dimScores = {};   // dim -> [score...]
+let unstableTotal = 0;  // 三次采样分歧 >=2 分的维度次数
+
+function setStatus(text, spinning) {
+  $('status').textContent = text || '';
+  $('status').className = 'hint' + (spinning ? ' loading' : '');
+}
+
+function esc(s) {
+  return String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+}
+
+function addMsg(role, text, trigger, scores) {
+  const el = document.createElement('div');
+  el.className = 'msg ' + (role === 'ai' ? 'ai' : 'me');
+  let html = `<div class="who">${role === 'ai' ? 'AI' : '你'}</div><div class="body"><div class="txt">${esc(text)}</div>`;
+  if (trigger) {
+    html += `<div class="why"><b>为什么追问：</b>${esc(trigger)}</div>`;
+  }
+  if (scores) {
+    html += '<div class="sc">';
+    for (const [key, label] of DIMS) {
+      const cell = scores[key];
+      if (!cell || cell.score == null) continue;
+      const cls = cell.unstable ? 'un' : ('s' + Math.round(cell.score));
+      const tail = cell.unstable ? '±' : '';
+      html += `<span class="chip ${cls}" title="${esc(cell.evidence || '')}">${label} ${cell.score}${tail}</span>`;
+    }
+    html += '</div>';
+  }
+  html += '</div>';
+  el.innerHTML = html;
+  $('thread').appendChild(el);
+  $('thread').scrollTop = $('thread').scrollHeight;
+}
+
+function renderTopics() {
+  if (!plan) return;
+  $('topics').innerHTML = plan.topics.map((t, i) => {
+    const cls = i < currentTopic ? 'done' : (i === currentTopic ? 'now' : '');
+    return `<div class="topic ${cls}">${i + 1}. ${esc(t.name)}</div>`;
+  }).join('');
+}
+
+let currentTopic = 0;
+
+function renderBars() {
+  const container = $('bars');
+  const rows = [];
+  for (const [key, label] of DIMS) {
+    const list = dimScores[key] || [];
+    if (!list.length) {
+      rows.push(`<div class="bar"><div class="lb"><span>${label}</span><span>—</span></div><div class="track"><div class="fill" style="width:0%"></div></div></div>`);
+      continue;
+    }
+    const mean = list.reduce((a, b) => a + b, 0) / list.length;
+    const cls = mean >= 3.5 ? 'hi' : (mean < 2.5 ? 'lo' : '');
+    rows.push(`<div class="bar ${cls}"><div class="lb"><span>${label}</span><span>${mean.toFixed(1)}</span></div>
+      <div class="track"><div class="fill" style="width:${mean / 5 * 100}%"></div></div></div>`);
+  }
+  container.innerHTML = rows.join('');
+  $('unstable').innerHTML = unstableTotal
+    ? `<span class="hint">${unstableTotal} 个维度判定不稳定（三次采样分歧 ≥2 分），已标 ± 不给硬结论</span>`
+    : '';
+}
+
+function collectScores(scores) {
+  if (!scores) return;
+  for (const [key] of DIMS) {
+    const cell = scores[key];
+    if (cell && cell.score != null) {
+      (dimScores[key] = dimScores[key] || []).push(cell.score);
+      if (cell.unstable) unstableTotal += 1;
+    }
+  }
+  renderBars();
+}
+
+async function api(path, body) {
+  const res = await fetch(path, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(body),
+  });
+  const data = await res.json();
+  if (!res.ok || data.error) throw new Error(data.error || ('HTTP ' + res.status));
+  return data;
+}
+
+$('demo').onclick = () => {
+  $('jd').value = SAMPLE_JD;
+  $('resume').value = SAMPLE_RESUME;
+};
+
+$('go').onclick = async () => {
+  const jd = $('jd').value.trim();
+  const resume = $('resume').value.trim();
+  if (!jd || !resume) { setStatus('JD 和简历都要填'); return; }
+  $('go').disabled = true;
+  setStatus('出题中：正在把你的简历拆成考察点', true);
+  try {
+    const data = await api('/api/start', { jd, resume });
+    sessionId = data.session;
+    plan = data.plan;
+    currentTopic = 0;
+    $('hero').style.display = 'none';
+    $('stage').classList.add('on');
+    renderTopics();
+    renderBars();
+    addMsg('ai', data.question);
+    $('answer').focus();
+    setStatus('');
+  } catch (error) {
+    setStatus('开局失败：' + error.message);
+    $('go').disabled = false;
+  }
+};
+
+async function submitAnswer() {
+  const text = $('answer').value.trim();
+  if (!text || !sessionId) return;
+  $('answer').value = '';
+  addMsg('me', text);
+  $('send').disabled = true;
+  setStatus('评分中：同一份答案独立评 3 次取中位数', true);
+
+  try {
+    const step = await api('/api/answer', { session: sessionId, answer: text });
+    collectScores(step.scores);
+
+    // 把评分挂到候选人这条回答上，视觉上更直观
+    if (step.scores) {
+      const last = $('thread').lastElementChild;
+      const box = document.createElement('div');
+      box.className = 'sc';
+      for (const [key, label] of DIMS) {
+        const cell = step.scores[key];
+        if (!cell || cell.score == null) continue;
+        const cls = cell.unstable ? 'un' : ('s' + Math.round(cell.score));
+        box.innerHTML += `<span class="chip ${cls}" title="${esc(cell.evidence || '')}">${label} ${cell.score}${cell.unstable ? '±' : ''}</span>`;
+      }
+      last.querySelector('.body').appendChild(box);
+    }
+
+    if (step.topic_index != null) { /* 兼容 */ }
+    if (step.verdict === 'advance') currentTopic += 1;
+    renderTopics();
+
+    if (step.done) {
+      setStatus('面试结束，生成报告中', true);
+      const report = await api('/api/report', { session: sessionId });
+      $('reportBody').innerHTML = renderMarkdown(report.report);
+      $('report').classList.add('on');
+      $('stage').classList.remove('on');
+      $('report').scrollIntoView({ behavior: 'smooth' });
+      setStatus('');
+    } else {
+      addMsg('ai', step.question, step.verdict === 'probe' ? step.trigger : '');
+      setStatus('');
+      $('answer').focus();
+    }
+  } catch (error) {
+    setStatus('出错：' + error.message);
+  } finally {
+    $('send').disabled = false;
+  }
+}
+
+$('send').onclick = submitAnswer;
+$('answer').addEventListener('keydown', (event) => {
+  if (event.key === 'Enter' && (event.ctrlKey || event.metaKey)) {
+    event.preventDefault();
+    submitAnswer();
+  }
+});
+
+// 极简 Markdown：报告只需要标题/粗体/列表/引用/代码，够用就行
+function renderMarkdown(text) {
+  const lines = String(text || '').split('\n');
+  let html = '';
+  let inList = false;
+  for (let line of lines) {
+    const trimmed = line.trim();
+    if (/^[-*]\s+/.test(trimmed)) {
+      if (!inList) { html += '<ul>'; inList = true; }
+      html += '<li>' + inline(trimmed.replace(/^[-*]\s+/, '')) + '</li>';
+      continue;
+    }
+    if (inList) { html += '</ul>'; inList = false; }
+    if (!trimmed) { continue; }
+    if (/^#{1,6}\s+/.test(trimmed)) {
+      html += '<h3>' + inline(trimmed.replace(/^#{1,6}\s+/, '')) + '</h3>';
+    } else if (/^>\s?/.test(trimmed)) {
+      html += '<blockquote>' + inline(trimmed.replace(/^>\s?/, '')) + '</blockquote>';
+    } else {
+      html += '<p>' + inline(trimmed) + '</p>';
+    }
+  }
+  if (inList) html += '</ul>';
+  return html;
+}
+function inline(text) {
+  return esc(text)
+    .replace(/`([^`]+)`/g, '<code>$1</code>')
+    .replace(/\*\*([^*]+)\*\*/g, '<strong>$1</strong>')
+    .replace(/「([^」]+)」/g, '<strong>「$1」</strong>');
+}
+</script>
+</body>
+</html>
